@@ -759,7 +759,7 @@ input,select,textarea{font-size:16px}
 #app .compact-confirmation-page .confirmation-next{font-size:13px;margin:0 0 14px;color:var(--muted)}
 @media(max-width:600px){#app .compact-confirmation-hero h1{font-size:25px}#app .compact-confirmation-page .conf-list>li{padding:14px;gap:10px}#app .compact-confirmation-page .code{max-width:115px;overflow-wrap:anywhere}#app .compact-confirmation-page .confirmation-schedule{line-height:1.5}}
 </style>
-<style>.my-plans{max-width:1120px;padding-top:32px;padding-bottom:56px}.my-plans-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:24px}.my-plans-greeting{margin:0 0 4px;color:var(--muted);font-size:15px;font-weight:500;line-height:1.4}.my-plans h1{font-size:30px;margin:0 0 8px}.my-plans-filters{display:flex;gap:8px;margin-bottom:20px}.my-plans-filters [aria-pressed=true]{background:var(--action,#174e4a);color:var(--action-ink,#fff)}.my-plans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.my-plan-card{padding:22px;border:1px solid var(--line,#dce4e5);border-radius:18px;background:var(--card,#fff);box-shadow:0 3px 14px #173c4208}.my-plan-card h2{font-size:19px;line-height:1.4;margin:16px 0 10px}.my-plan-meta,.my-plan-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}.my-plan-meta{font-size:13px;color:var(--muted,#576d72)}.my-plan-status{padding:5px 10px;border-radius:20px;background:var(--success-soft,#e6f3ef);color:var(--success-ink,#175848);font-weight:600}.my-plan-card-bottom{margin-top:20px}.my-plans-empty{padding:40px 24px;border:1px dashed #b5c8ca;border-radius:16px;text-align:center}.my-plans-empty h2{font-size:20px}@media(max-width:640px){.my-plans-grid{grid-template-columns:1fr}.my-plans-heading{align-items:flex-start;flex-direction:column;gap:14px}.my-plans{padding-top:22px}.my-plan-card{padding:18px}}
+<style>.my-plans{max-width:1120px;padding-top:32px;padding-bottom:56px}.my-plans-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-bottom:24px}.my-plans-greeting{margin:0 0 4px;color:var(--muted);font-size:15px;font-weight:500;line-height:1.4}.my-plans h1{font-size:30px;margin:0 0 8px}.my-plans-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}.my-plans-filters [aria-pressed=true]{background:var(--action,#174e4a);color:var(--action-ink,#fff)}.my-plans-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.my-plan-card{padding:22px;border:1px solid var(--line,#dce4e5);border-radius:18px;background:var(--card,#fff);box-shadow:0 3px 14px #173c4208}.my-plan-card h2{font-size:19px;line-height:1.4;margin:16px 0 10px}.my-plan-meta,.my-plan-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}.my-plan-meta{font-size:13px;color:var(--muted,#576d72)}.my-plan-status{padding:5px 10px;border-radius:20px;background:var(--success-soft,#e6f3ef);color:var(--success-ink,#175848);font-weight:600}.my-plan-card-bottom{margin-top:20px;flex-wrap:wrap}.my-plan-actions{display:flex;align-items:center;gap:18px;margin-left:auto}.my-plan-delete{color:var(--danger-ink);font-size:14px;white-space:nowrap}.my-plan-delete:hover{text-decoration:underline}.my-plan-delete:focus-visible{outline:2px solid var(--danger-ink);outline-offset:4px}.my-plans-empty{padding:40px 24px;border:1px dashed #b5c8ca;border-radius:16px;text-align:center}.my-plans-empty h2{font-size:20px}@media(max-width:640px){.my-plans-grid{grid-template-columns:1fr}.my-plans-heading{align-items:flex-start;flex-direction:column;gap:14px}.my-plans{padding-top:22px}.my-plan-card{padding:18px}}
 </style>
 </head>
 <body>
@@ -3009,12 +3009,12 @@ window.addEventListener("popstate", e=>{
 });
 
 /* Independent customer plans. Booking requests retain their original plan UUID. */
-let plansDashboardPending=false, plansViewGeneration=0, plansSaveQueue=Promise.resolve();
+let plansDashboardPending=false, plansViewGeneration=0, plansSaveQueue=Promise.resolve(), plansDashboardFilter='active';
 let plansSaveError=null;
 const multiPayload=planPayload;
 planPayload=function(){const p=multiPayload();state.completedAt=moveIsComplete()?(state.completedAt||new Date().toISOString()):null;p.completedAt=state.completedAt;return p;};
 function queueWorkspaceSave(){
- if(!sb||!state.signedIn||!state.uid)return Promise.resolve();
+ if(!sb||!state.signedIn||!state.uid||(!state.requestPlanId&&!state.move))return Promise.resolve();
  const uid=state.uid;
  state.requestPlanId=state.requestPlanId||requestUuid();
  const payload=JSON.parse(JSON.stringify(planPayload()));
@@ -3045,31 +3045,32 @@ navigateUnifiedHeader=function(destination){if(unifiedRole()==='customer'&&['das
 const multiLanding=renderLanding;
 renderLanding=function(...args){if(state.signedIn&&state.uid){plansDashboardPending=false;return renderPlansDashboard();}return multiLanding(...args);};
 function planCard(row){const p=row.plan||{},m=p.move,complete=row.archived||!!p.completedAt;
- const status=complete?'Completed':m?'Active':'Draft';
+ const status=row.deleted_at?'Deleted':complete?'Completed':m?'Active':'Draft';
  const title=m?`${m.from} → ${m.to}`:'New move plan';
  const completed=Object.values(p.done||{}).filter(Boolean).length;
  const booked=Object.values(p.bookings||{}).filter(b=>['requested','accepted','completed'].includes(bookingStatus(b)));
- return `<article class="my-plan-card"><div class="my-plan-meta"><span class="my-plan-status">${status}</span>${m?.date?`<span>${esc(fmtDate(parseDate(m.date)))}</span>`:''}</div><h2>${esc(title)}</h2><p class="hint">${m?`${completed} tasks checked off · ${booked.length} service bookings`:'Choose your homes and move date to begin.'}</p><div class="my-plan-card-bottom"><span class="hint">${row.id===state.requestPlanId?'Current workspace':''}</span><button type="button" class="btn btn-coral btn-sm" data-open-plan="${row.id}">${row.archived?'View summary':m?'Open plan':'Finish setup'}</button></div></article>`;
+ return `<article class="my-plan-card"><div class="my-plan-meta"><span class="my-plan-status">${status}</span>${m?.date?`<span>${esc(fmtDate(parseDate(m.date)))}</span>`:''}</div><h2>${esc(title)}</h2><p class="hint">${m?`${completed} tasks checked off · ${booked.length} service bookings`:'Choose your homes and move date to begin.'}</p><div class="my-plan-card-bottom"><span class="hint">${!row.deleted_at&&row.id===state.requestPlanId?'Current workspace':''}</span><div class="my-plan-actions">${row.deleted_at?`<button type="button" class="btn btn-line btn-sm" data-restore-plan="${row.id}">Restore plan</button>`:`${!complete?`<button type="button" class="clear my-plan-delete" data-delete-plan="${row.id}">Delete ${m?'plan':'draft'}</button>`:''}<button type="button" class="btn btn-coral btn-sm" data-open-plan="${row.id}">${row.archived?'View summary':m?'Open plan':'Finish setup'}</button>`}</div></div></article>`;
 }
 async function renderPlansDashboard(filter='active'){
- if(!state.signedIn)return;
+ if(!state.signedIn)return;plansDashboardFilter=filter;
  const generation=++plansViewGeneration,uid=state.uid;
  const entry={mm:true,screen:'plans',args:[],depth:navDepth};
  if(navPopping||curScreen==='plans')history.replaceState(entry,'');else{entry.depth=++navDepth;history.pushState(entry,'');}curScreen='plans';
- document.getElementById('app').innerHTML=unifiedHeader('customer','plans')+`<main class="wrap my-plans"><div class="my-plans-heading"><div><p class="my-plans-greeting">${esc(state.user?.name?.trim().split(/\s+/)[0] ? "Hi, " + state.user.name.trim().split(/\s+/)[0] : "Hi there")}</p><h1>My plans</h1><p class="hint">Keep each move organized, from your first task to your final booking.</p></div><button type="button" class="btn btn-coral" data-create-plan>Start a new plan</button></div><nav class="my-plans-filters" aria-label="Filter plans">${[['active','Active'],['completed','Completed'],['all','All plans']].map(([key,label])=>`<button type="button" class="btn btn-sm" data-plan-filter="${key}" aria-pressed="${filter===key}">${label}</button>`).join('')}</nav><div id="my-plans-results" aria-live="polite"><p role="status">Loading your plans…</p></div></main>`;
+ document.getElementById('app').innerHTML=unifiedHeader('customer','plans')+`<main class="wrap my-plans"><div class="my-plans-heading"><div><p class="my-plans-greeting">${esc(state.user?.name?.trim().split(/\s+/)[0] ? "Hi, " + state.user.name.trim().split(/\s+/)[0] : "Hi there")}</p><h1>My plans</h1><p class="hint">Keep each move organized, from your first task to your final booking.</p></div><button type="button" class="btn btn-coral" data-create-plan>Start a new plan</button></div><nav class="my-plans-filters" aria-label="Filter plans">${[['active','Active'],['completed','Completed'],['all','All plans'],['deleted','Deleted']].map(([key,label])=>`<button type="button" class="btn btn-sm" data-plan-filter="${key}" aria-pressed="${filter===key}">${label}</button>`).join('')}</nav><div id="my-plans-results" aria-live="polite"><p role="status">Loading your plans…</p></div></main>`;
  window.scrollTo(0,0);
  try{
   await flushWorkspace();
-  const {data,error}=await sb.from('moveme_customer_plans').select('id,plan,archived,updated_at').eq('customer_id',uid).order('updated_at',{ascending:false});
+  const {data,error}=await sb.from('moveme_customer_plans').select('id,plan,archived,updated_at,deleted_at').eq('customer_id',uid).order('updated_at',{ascending:false});
   if(error)throw error;if(uid!==state.uid||generation!==plansViewGeneration||curScreen!=='plans')return;
-  const rows=(data||[]).filter(r=>filter==='all'||(filter==='completed')===(r.archived||!!r.plan?.completedAt));
-  document.getElementById('my-plans-results').innerHTML=rows.length?`<div class="my-plans-grid">${rows.map(planCard).join('')}</div>`:`<div class="my-plans-empty"><h2>${filter==='completed'?'No completed plans yet':'Your next move starts here'}</h2><p>${filter==='completed'?'Finish your plan’s tasks to keep its record here.':'Start a plan to compare services and organize your move.'}</p></div>`;
+  const rows=(data||[]).filter(r=>filter==='deleted'?!!r.deleted_at:!r.deleted_at&&(filter==='all'||(filter==='completed')===(r.archived||!!r.plan?.completedAt)));
+  document.getElementById('my-plans-results').innerHTML=rows.length?`<div class="my-plans-grid">${rows.map(planCard).join('')}</div>`:`<div class="my-plans-empty"><h2>${filter==='deleted'?'No deleted plans':filter==='completed'?'No completed plans yet':'Your next move starts here'}</h2><p>${filter==='deleted'?'Plans you delete will appear here so you can restore them.':filter==='completed'?'Finish your plan’s tasks to keep its record here.':'Start a plan to compare services and organize your move.'}</p></div>`;
  }catch(error){if(uid===state.uid&&generation===plansViewGeneration){document.getElementById('my-plans-results').innerHTML='<p class="form-err" role="alert">We couldn’t load your plans. Your existing plans have not been changed.</p><button class="btn btn-sm" data-plan-filter="'+filter+'">Try again</button>';}}
 }
 async function openCustomerPlan(id){
  const uid=state.uid;await flushWorkspace();
- const {data:row,error}=await sb.from('moveme_customer_plans').select('id,plan,archived').eq('customer_id',uid).eq('id',id).single();
+ const {data:row,error}=await sb.from('moveme_customer_plans').select('id,plan,archived,deleted_at').eq('customer_id',uid).eq('id',id).single();
  if(error)throw error;if(uid!==state.uid)return;
+ if(row.deleted_at)throw Error('This plan was deleted. Restore it from Deleted plans first.');
  if(row.archived){const snapshot=row.plan.completedSnapshot,dialog=openProviderDialog('Completed move');dialog.querySelector('.provider-dialog-body').innerHTML=`<h2>${esc(row.plan.move?.from||'')} → ${esc(row.plan.move?.to||'')}</h2>${snapshot?moveSummaryContent(snapshot):'<p>Your completed plan is saved.</p>'}`;return;}
  resetRequestSession();catalogGeneration++;catalogKey='';catalogLoaded=false;catalogLoading=false;TASKS.forEach(t=>{if(t.providers)t.providers=[];});
  state={...state,...freshPlan(),...row.plan,requestPlanId:row.id,open:null,compareTask:null,comparisonPicks:{},pendingSubmission:null};
@@ -3085,14 +3086,31 @@ async function createCustomerPlan(){
  resetRequestSession();catalogGeneration++;catalogKey='';catalogLoaded=false;catalogLoading=false;TASKS.forEach(t=>{if(t.providers)t.providers=[];});
  state={...state,...next,archivedMoves:state.archivedMoves||[]};plansDashboardPending=false;renderSetup();window.scrollTo(0,0);
 }
+async function setCustomerPlanDeleted(id,deleted){
+ const uid=state.uid;await flushWorkspace();if(uid!==state.uid)return;
+ const {error}=await sb.rpc('moveme_set_plan_deleted',{p_plan_id:id,p_deleted:deleted});
+ if(error)throw error;if(uid!==state.uid)return;
+ if(deleted&&id===state.requestPlanId){
+  clearTimeout(saveTimer);resetRequestSession();catalogGeneration++;catalogKey='';catalogLoaded=false;catalogLoading=false;
+  TASKS.forEach(t=>{if(t.providers)t.providers=[];});state={...state,...freshPlan()};
+ }
+ await renderPlansDashboard(deleted?(plansDashboardFilter==='deleted'?'active':plansDashboardFilter):'active');
+ toast(deleted?'Plan deleted. You can restore it from Deleted plans.':'Plan restored.');
+}
+function confirmCustomerPlanDelete(id){
+ showConfirm({title:'Delete this plan?',body:'This removes the plan from your active list. You can restore it from Deleted plans. Any active bookings must be cancelled first.',confirmLabel:'Delete plan',cancelLabel:'Keep plan',danger:true,
+  async onConfirm(){if(planNavigationBusy)return;planNavigationBusy=true;try{await setCustomerPlanDeleted(id,true);}catch(error){toast(error.message||'We couldn’t delete that plan. Please try again.');}finally{planNavigationBusy=false;}}
+ });
+}
 let planNavigationBusy=false;
 document.addEventListener('click',async e=>{
  if(!state.signedIn||!state.uid)return;
- const button=e.target.closest('[data-create-plan],[data-open-plan],[data-plan-filter],#reset,[data-next-move],[data-past-moves]');
+ const button=e.target.closest('[data-delete-plan],[data-restore-plan],[data-create-plan],[data-open-plan],[data-plan-filter],#reset,[data-next-move],[data-past-moves]');
  if(!button)return;e.preventDefault();e.stopImmediatePropagation();if(planNavigationBusy)return;
+ if(button.hasAttribute('data-delete-plan')){confirmCustomerPlanDelete(button.dataset.deletePlan);return;}
  planNavigationBusy=true;button.disabled=true;
- try{if(button.hasAttribute('data-plan-filter'))await renderPlansDashboard(button.dataset.planFilter);else if(button.hasAttribute('data-past-moves'))await renderPlansDashboard('completed');else if(button.hasAttribute('data-open-plan'))await openCustomerPlan(button.dataset.openPlan);else await createCustomerPlan();}
- catch(error){toast('We couldn’t save or open that plan. Please try again.');}
+ try{if(button.hasAttribute('data-restore-plan'))await setCustomerPlanDeleted(button.dataset.restorePlan,false);else if(button.hasAttribute('data-plan-filter'))await renderPlansDashboard(button.dataset.planFilter);else if(button.hasAttribute('data-past-moves'))await renderPlansDashboard('completed');else if(button.hasAttribute('data-open-plan'))await openCustomerPlan(button.dataset.openPlan);else await createCustomerPlan();}
+ catch(error){toast(error.message||'We couldn’t save or open that plan. Please try again.');}
  finally{planNavigationBusy=false;if(button.isConnected)button.disabled=false;}
 },true);
 const multiSignOut=signOutAll;
